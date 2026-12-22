@@ -1,0 +1,60 @@
+%YAML:1.0
+# Cau hinh trích xuat tu training-classify-mobilenetv3-small.ipynb (VNTSDB46, torchvision ImageFolder).
+# LUU Y QUAN TRONG: Tap 46 lop nay gom 1xx (25), 2xx (12), 3xx (3), 4xx (6) va 0 lop "other".
+# Hien tai src/tsc_labels.cpp (validate_groups) dang yeu cau ca 5 nhom YOLO deu phai co it nhat 1 lop,
+# nen can sua validate_groups() neu nap truc tiep file nay vao traffic_sign.exe.
+preprocess:
+  color_order: RGB
+  resize: stretch
+  interpolation: linear
+  scale: 0.00392156862745098
+  mean: [0.485, 0.456, 0.406]
+  std: [0.229, 0.224, 0.225]
+classes:
+  - {id: 0, label: "102", group: "1xx"}
+  - {id: 1, label: "103a", group: "1xx"}
+  - {id: 2, label: "103b", group: "1xx"}
+  - {id: 3, label: "103c", group: "1xx"}
+  - {id: 4, label: "104", group: "1xx"}
+  - {id: 5, label: "106a", group: "1xx"}
+  - {id: 6, label: "106b", group: "1xx"}
+  - {id: 7, label: "112", group: "1xx"}
+  - {id: 8, label: "117", group: "1xx"}
+  - {id: 9, label: "123a", group: "1xx"}
+  - {id: 10, label: "123b", group: "1xx"}
+  - {id: 11, label: "124a", group: "1xx"}
+  - {id: 12, label: "124c", group: "1xx"}
+  - {id: 13, label: "127.4", group: "1xx"}
+  - {id: 14, label: "127.5", group: "1xx"}
+  - {id: 15, label: "127.6", group: "1xx"}
+  - {id: 16, label: "127.7", group: "1xx"}
+  - {id: 17, label: "127.8", group: "1xx"}
+  - {id: 18, label: "128", group: "1xx"}
+  - {id: 19, label: "130", group: "1xx"}
+  - {id: 20, label: "131a", group: "1xx"}
+  - {id: 21, label: "131b", group: "1xx"}
+  - {id: 22, label: "131c", group: "1xx"}
+  - {id: 23, label: "136", group: "1xx"}
+  - {id: 24, label: "137", group: "1xx"}
+  - {id: 25, label: "201", group: "2xx"}
+  - {id: 26, label: "203", group: "2xx"}
+  - {id: 27, label: "205", group: "2xx"}
+  - {id: 28, label: "207", group: "2xx"}
+  - {id: 29, label: "208", group: "2xx"}
+  - {id: 30, label: "221", group: "2xx"}
+  - {id: 31, label: "224", group: "2xx"}
+  - {id: 32, label: "225", group: "2xx"}
+  - {id: 33, label: "227", group: "2xx"}
+  - {id: 34, label: "239a", group: "2xx"}
+  - {id: 35, label: "239b", group: "2xx"}
+  - {id: 36, label: "245", group: "2xx"}
+  - {id: 37, label: "301", group: "3xx"}
+  - {id: 38, label: "302", group: "3xx"}
+  - {id: 39, label: "303", group: "3xx"}
+  - {id: 40, label: "401", group: "4xx"}
+  - {id: 41, label: "402", group: "4xx"}
+  - {id: 42, label: "423", group: "4xx"}
+  - {id: 43, label: "425", group: "4xx"}
+  - {id: 44, label: "434", group: "4xx"}
+  - {id: 45, label: "443", group: "4xx"}
+
