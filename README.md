@@ -2,8 +2,7 @@
 
 Repo này lưu toàn bộ phần việc của **Thành viên 3 (TV3)** trong đề tài cuối kỳ môn Lập trình song song: *Pipeline nhận diện biển báo thời gian thực TSD → TSC chạy song song trên CPU đa nhân*.
 
-Mã nguồn chính của nhóm nằm ở: https://github.com/toilaTien11/parallel-traffic-sign-recognition  
-Các file trong repo này gồm báo cáo Word, slide PowerPoint, số liệu CSV đã tổng hợp, biểu đồ, cấu hình YAML trích xuất từ notebook huấn luyện MobileNetV3-Small và script chạy thực nghiệm E4.
+
 
 ---
 
