@@ -27,6 +27,7 @@ Theo phân công đề tài:
 ├── benchmark_summary_tv3.csv   # Số liệu tổng hợp từ benchmark_results.txt (1.006 frame)
 ├── e4_python_results.csv       # Số liệu thí nghiệm E4 đo trên mbv3s.onnx
 ├── ket_qua_test_19548.md       # Kết quả chạy thử nghiệm thực tế trên 19548-303403937.mp4
+├── ket_qua_so_sanh_19548.txt   # Log đối chứng C++ 5 chế độ trên video 19548-303403937.mp4
 ├── test_tsd_tsc_local.py       # Script Python chạy tuần tự TSD -> TSC bằng ONNX Runtime
 ├── tsc_classes_vntsdb46.yaml   # Tiền xử lý ImageNet + 46 lớp trích xuất từ notebook huấn luyện
 ├── run_e4.ps1                  # Script PowerShell chạy đối chứng E4 trên bản C++/OpenMP
@@ -166,16 +167,19 @@ Khi đọc `training-classify-mobilenetv3-small.ipynb`, có hai điểm khác so
 
 ## 7. Chạy thử nghiệm đối chứng trên video thực tế (`19548-303403937.mp4`)
 
-Để kiểm tra trực quan chất lượng nhận diện trên video đường phố Việt Nam độ phân giải Full HD (`1920x1080`, `30.0 FPS`, `1.006 frame`), script `test_tsd_tsc_local.py` chạy pipeline tuần tự `ylv8n_best.onnx` $\to$ `mbv3s.onnx` (`112x112`) bằng Python ONNX Runtime (CPU):
+Để kiểm tra chất lượng nhận diện và đối chứng trực tiếp hiệu năng các kiến trúc song song trên video đường phố Việt Nam độ phân giải Full HD (`1920x1080`, `30.0 FPS`, `1.006 frame`), nhóm đã:
+1. Chạy script Python tuần tự (`test_tsd_tsc_local.py`, `ylv8n_best.onnx` $\to$ `mbv3s.onnx` `112x112`, ONNX Runtime CPU): mất **`7.789,83 s` (`0,13 FPS`)**, phát hiện **`314` lượt biển báo** (`output_19548_tsd_tsc.mp4`, 236,7 MB).
+2. Biên dịch bản C++/OpenMP (`traffic_sign.exe`, MSVC 19.44, OpenCV 4.10.0, ONNX Runtime 1.20.1) và chạy so sánh **5 chế độ** trên cùng video `19548-303403937.mp4` với cấu hình **4 lõi vật lý / 4 luồng** (log chi tiết trong `ket_qua_so_sanh_19548.txt`):
 
-- **Thời gian thực thi:** `7.789,83 s` (`0,13 FPS`)
-- **Tổng số lượt phát hiện biển báo:** `314`
-- **Video đầu ra:** `output_19548_tsd_tsc.mp4` (236,7 MB, lưu cục bộ)
+| Chế độ | Lõi / `p` | Time (s) | FPS | Med (ms) | p95 (ms) | Speedup | RAM (MiB) |
+| --- | :---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `serial` | 1 / 1 | 175,751 | 5,724 | 169,9 | 194,5 | 1,000× | 167,5 |
+| `intra-frame` (`guided`) | 4 / 4 | 177,281 | 5,675 | 169,0 | 205,8 | 0,991× | 199,9 |
+| **`frame`** | **4 / 4** | **79,416** | **12,667** | 246,2 | 292,5 | **2,213×** | 427,0 |
+| `frame-chunk` (`c=4`) | 4 / 4 | 88,092 | 11,420 | 1.024,8 | 1.158,4 | 1,995× | 497,8 |
+| `pipeline` (`q=4`) | 4 / 4 | 148,527 | 6,773 | 904,9 | 957,5 | 1,183× | 206,4 |
 
 **Phân tích kết quả:**
-- **Hiệu năng Python tuần tự (`0,13 FPS`) so với C++ (`10,36 FPS` serial / `23,48 FPS` OpenMP `frame-chunk`):** Bản Python chạy tuần tự từng frame qua `CPUExecutionProvider` mặc định trên máy local mất trung bình ~`7,74 s/frame` (chậm hơn bản C++ `serial` khoảng `75×` do overhead của Python loop, tiền xử lý `letterbox`/`resize` không tối ưu bộ nhớ và khác biệt phần cứng). Điều này cho thấy rõ lý do phải chuyển toàn bộ pipeline sang C++ và song song hóa bằng OpenMP để tiệm cận thời gian thực.
-- **Mật độ phát hiện (`314` lượt / `1.006` frame $\approx$ `0,31` ROI/frame):** Tương đồng với đặc điểm của `traffic_03.mp4` (đa số frame có `0–1` biển báo), củng cố thêm kết luận ở thí nghiệm E4 rằng song song hóa ở tầng ROI (`intra-frame`) không hiệu quả bằng song song hóa ở tầng `frame` / `frame-chunk`.
-
-```powershell
-python test_tsd_tsc_local.py
-```
+- **C++ `serial` (`5,724 FPS`) nhanh hơn Python (`0,13 FPS`) ~`44×`:** Do loại bỏ overhead của vòng lặp Python và tối ưu cấp phát bộ nhớ khi `letterbox`/suy luận trên ảnh Full HD.
+- **`frame` (4c/4t) đạt hiệu năng cao nhất (`12,667 FPS`, Speedup `2,213×`):** Cả 4 luồng cùng chạy song song bước YOLO inference nặng nhất, vượt trội hoàn toàn so với `intra-frame` (`0,991×`, chỉ song song hóa bước TSC chiếm `0,49 s`) và `pipeline` (`1,183×`, bị nghẽn do chỉ có 1 worker chạy YOLO).
+- **`frame-chunk` (`c=4`) chậm hơn `frame` một chút (`11,420 FPS` vs `12,667 FPS`) và tăng độ trễ p95 lên `1.158,4 ms`:** Vì video Full HD tốn nhiều thời gian giải mã/ghi đĩa (`read ≈ 24,0 s`, `write ≈ 22,9 s`) nên việc gom lô 16 frame làm tăng độ trễ chờ đợi và áp lực băng thông RAM (`497,8 MiB`).
