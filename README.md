@@ -26,6 +26,8 @@ Theo phân công đề tài:
 ├── SLIDE_TV3.pptx              # 6 slide 16:9 dùng ghép vào bài thuyết trình chung (có speaker notes)
 ├── benchmark_summary_tv3.csv   # Số liệu tổng hợp từ benchmark_results.txt (1.006 frame)
 ├── e4_python_results.csv       # Số liệu thí nghiệm E4 đo trên mbv3s.onnx
+├── ket_qua_test_19548.md       # Kết quả chạy thử nghiệm thực tế trên 19548-303403937.mp4
+├── test_tsd_tsc_local.py       # Script Python chạy tuần tự TSD -> TSC bằng ONNX Runtime
 ├── tsc_classes_vntsdb46.yaml   # Tiền xử lý ImageNet + 46 lớp trích xuất từ notebook huấn luyện
 ├── run_e4.ps1                  # Script PowerShell chạy đối chứng E4 trên bản C++/OpenMP
 └── figures/
@@ -159,3 +161,17 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\run_e4.ps1
 Khi đọc `training-classify-mobilenetv3-small.ipynb`, có hai điểm khác so với cấu hình thử nghiệm đang dùng trong `benchmark_results.txt`:
 1. **Tiền xử lý:** log benchmark hiện ghi dùng `BGR stretch/255` (chưa xác thực), còn notebook dùng **RGB**, `Resize((112, 112))`, `ToTensor()` (`/ 255.0`) và chuẩn hóa ImageNet (`mean = [0.485, 0.456, 0.406]`, `std = [0.229, 0.224, 0.225]`).
 2. **Phân bố 46 lớp thật (`tsc_classes_vntsdb46.yaml`):** `1xx` có 25 lớp, `2xx` có 12 lớp, `3xx` có 3 lớp, `4xx` có 6 lớp và **`other` không có lớp nào (0 lớp)**. Hiện hàm `validate_groups()` trong `src/tsc_labels.cpp` (repo chính) đang kiểm tra bắt buộc cả 5 nhóm đều phải có ít nhất 1 lớp, nên cần sửa điều kiện này trước khi truyền `--tsc-config tsc_classes_vntsdb46.yaml` cho `traffic_sign.exe`.
+
+---
+
+## 7. Chạy thử nghiệm đối chứng trên video thực tế (`19548-303403937.mp4`)
+
+Để kiểm tra trực quan chất lượng nhận diện trên video đường phố Việt Nam độ phân giải Full HD (`1920x1080`, `30.0 FPS`, `1.006 frame`), script `test_tsd_tsc_local.py` chạy pipeline tuần tự `ylv8n_best.onnx` $\to$ `mbv3s.onnx` (`112x112`) bằng Python ONNX Runtime (CPU):
+
+- **Thời gian thực thi:** `7.789,83 s` (`0,13 FPS`)
+- **Tổng số lượt phát hiện biển báo:** `314`
+- **Video đầu ra:** `output_19548_tsd_tsc.mp4` (236,7 MB, lưu cục bộ)
+
+```powershell
+python test_tsd_tsc_local.py
+```
