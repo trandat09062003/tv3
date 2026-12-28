@@ -172,6 +172,10 @@ Khi đọc `training-classify-mobilenetv3-small.ipynb`, có hai điểm khác so
 - **Tổng số lượt phát hiện biển báo:** `314`
 - **Video đầu ra:** `output_19548_tsd_tsc.mp4` (236,7 MB, lưu cục bộ)
 
+**Phân tích kết quả:**
+- **Hiệu năng Python tuần tự (`0,13 FPS`) so với C++ (`10,36 FPS` serial / `23,48 FPS` OpenMP `frame-chunk`):** Bản Python chạy tuần tự từng frame qua `CPUExecutionProvider` mặc định trên máy local mất trung bình ~`7,74 s/frame` (chậm hơn bản C++ `serial` khoảng `75×` do overhead của Python loop, tiền xử lý `letterbox`/`resize` không tối ưu bộ nhớ và khác biệt phần cứng). Điều này cho thấy rõ lý do phải chuyển toàn bộ pipeline sang C++ và song song hóa bằng OpenMP để tiệm cận thời gian thực.
+- **Mật độ phát hiện (`314` lượt / `1.006` frame $\approx$ `0,31` ROI/frame):** Tương đồng với đặc điểm của `traffic_03.mp4` (đa số frame có `0–1` biển báo), củng cố thêm kết luận ở thí nghiệm E4 rằng song song hóa ở tầng ROI (`intra-frame`) không hiệu quả bằng song song hóa ở tầng `frame` / `frame-chunk`.
+
 ```powershell
 python test_tsd_tsc_local.py
 ```
