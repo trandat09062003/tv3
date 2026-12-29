@@ -121,11 +121,24 @@ Theo định luật Amdahl:
 
 ![Độ trễ trung vị và bộ nhớ đỉnh](figures/tv3_latency_memory.png)
 
-Nhận xét rút ra:
-- **Kiến trúc A (`intra-frame`)** giữ độ trễ thấp nhất (~96 ms) và RAM thấp nhất (139–196 MiB khi `p ≤ 6`), nhưng gần như không tăng tốc FPS vì YOLO vẫn chạy tuần tự.
-- **Kiến trúc B (`frame`, `frame-chunk`)** đạt mốc > 2× tại **6 lõi / 6 worker** (`21,21 FPS` và `23,48 FPS`). Ở mức **4 lõi / 4 luồng**, OpenMP vượt trội hơn hẳn `pipeline` (19,90–20,34 FPS so với 9,00 FPS) vì cả 4 luồng đều chạy YOLO.
-- **Đánh đổi của `frame-chunk` (`c=4`):** throughput tăng khoảng 10,7% so với `frame` ở 6/6 nhưng độ trễ trung vị tăng 3,5× (`241,4 ms → 852,4 ms`).
-- **Khi vượt quá 6 lõi vật lý (`p = 8, 10, 12`):** cả ba biến thể OpenMP đều giảm FPS, RAM tăng lên hơn 1 GiB ở `p = 12` và chỉ số Karp–Flatt `e` tăng rõ rệt do tranh chấp cache/tài nguyên giữa các worker suy luận.
+Nhận xét và phân tích so sánh chi tiết **Kiến trúc A (`intra-frame`)** vs **Kiến trúc B (`frame` và `frame-chunk`)**:
+
+| Tiêu chí đánh giá | Kiến trúc A (`intra-frame`) | Kiến trúc B — `frame` | Kiến trúc B — `frame-chunk` (`c = 4`) |
+| --- | --- | --- | --- |
+| **Độ hạt phân rã (Granularity)** | Mịn: từng ROI biển báo trong cùng 1 frame | Trung bình: mỗi worker xử lý trọn 1 frame | Thô: mỗi worker xử lý cụm 4 frame liên tiếp |
+| **Phần song song / tuần tự `f`** | Chỉ tầng TSC (`0,41%`); `f_A = 99,59%` (`S_max = 1,004×`) | YOLO + NMS + TSC (`85,51%`); `f_B = 14,49%` (`S_max = 6,90×`) | YOLO + NMS + TSC (`85,51%`); `f_B = 14,49%` (`S_max = 6,90×`) |
+| **Tần suất đồng bộ (Barrier)** | 1 barrier/frame có ROI (~1.006 lần); tải mỗi lần quá nhỏ | 1 barrier/lô `p` frame (~168 lần ở `p=6`) | 1 barrier/lô `p×4` frame (~42 lần ở `p=6`, giảm `4×` barrier) |
+| **Phiên `Ort::Session` & Đệm ảnh** | 1 YOLO + `p` TSC; chỉ giữ 1 frame giải mã | `p` YOLO + `p` TSC; giữ `p` frame giải mã | `p` YOLO + `p` TSC; giữ `p×4` frame giải mã |
+| **FPS đỉnh (`traffic_03`, 720p)** | `10,35 FPS` (`p=6`, `0,999×`) | `21,21 FPS` (`p=6`, `2,047×`) | **`23,48 FPS`** (`p=6`, **`2,266×`**) |
+| **Độ trễ `med / p95` (`p=6`)** | **`95,9 / 102,7 ms`** (`≈ serial`) | `241,4 / 281,8 ms` (`2,5× serial`) | `852,4 / 934,4 ms` (`8,9× serial`) |
+| **RAM đỉnh (`p=4 → 6 → 12`)** | **`173 → 196 → 262 MiB`** | `375 → 535 → 1.008 MiB` | `408 → 583 → 1.105 MiB` |
+| **Karp–Flatt `e` & `E` (`p=4 / 6`)** | `e = 1,033 / 1,001`; `E = 24,4% / 16,6%` | `e = 0,361 / 0,386`; `E = 48,0% / 34,1%` | **`e = 0,346 / 0,330`**; **`E = 49,1% / 37,8%`** |
+
+1. **Vì sao Kiến trúc A không tăng tốc được trên video thực tế:** Trên bản `serial` (`97,090 s`), YOLOv8n chiếm `81,331 s` (`83,77%`), còn toàn bộ tầng TSC chỉ tốn `400,4 ms` (`0,412%`). Vì Kiến trúc A giữ YOLO tuần tự (`f_A = 99,588%`), trần Amdahl bị khóa cứng ở `1,0041×`. Thực tế ở `p = 2` thậm chí chậm hơn `serial` (`9,64 FPS`, `0,930×`, `e = 1,151`) do chi phí vào/ra barrier OpenMP lớn hơn thời gian chạy MobileNetV3-Small trên 0–1 ROI/frame. Bù lại, A giữ độ trễ (`~95,9 ms`) và RAM (`195,7 MiB` ở `p=6`) thấp nhất.
+2. **Vì sao Kiến trúc B tăng tốc > 2× nhưng vẫn thấp hơn đường Amdahl (`2,27×` vs `3,48×` tại `p=6`):** Phân rã cột tổng CPU-time suy luận (`inf_ms` trong `data/benchmark_summary_tv3.csv`) cho thấy tổng thời gian YOLO cộng dồn trên các worker tăng từ `81.331 ms` (`serial`) lên `108.944 ms` (`+34%` ở `p=2`), `130.374 ms` (`+60%` ở `p=4`) và `170.420 ms` (`+109,5%` ở `p=6` với `frame`); tương tự `pre_ms` tăng từ `1.033 ms` lên `6.928 ms`. Khi nhiều lõi chạy đồng thời các lớp Conv2D/GEMM của YOLO, mỗi lõi chậm đi gần gấp đôi do tranh chấp băng thông RAM, xung đột L3 cache và hạ xung All-Core Boost của CPU laptop — khiến Karp–Flatt thực đo `e = 0,330–0,386` cao hơn đáng kể so với `f_B = 0,145`.
+3. **Đánh đổi giữa `frame` và `frame-chunk` (`c=4`) trong Kiến trúc B:** Tại `6/6`, `frame-chunk` nhanh hơn `frame` `+10,7%` (`23,48` vs `21,21 FPS`) nhờ giảm `4×` số barrier (~42 vs ~168 lô), trung bình hóa dao động straggler và cải thiện cache locality (`inf_ms` giảm `10,9%`, `pre_ms` giảm `34,5%`). Đổi lại, lô `24` frame làm độ trễ trung vị vọt gấp `3,53×` (`241,4 ms → 852,4 ms`) và tăng RAM thêm `48 MiB`.
+4. **Ngưỡng suy thoái SMT (`p = 8, 10, 12`) và so sánh với Kiến trúc C (`pipeline`):** Khi vượt 6 lõi vật lý, các lệnh vector AVX2/FMA của ONNX Runtime đã bão hòa FPU lõi vật lý, nên chạy 2 worker/lõi làm `inf_ms` vọt lên `401–417 s` (`5× serial`), RAM vượt `1 GiB` và `e` nhảy lên `0,587–0,743`. Ở ngân sách ít luồng (`4/4`), Kiến trúc B (`19,90–20,34 FPS`) vượt gấp đôi `pipeline` (`9,00 FPS`) vì toàn bộ 4 luồng đều chạy YOLO; chỉ khi ngân sách lớn (`6/10` với 7 worker YOLO) `pipeline` mới vượt lên (`33,92 FPS`).
+5. **Khuyến nghị chọn kiến trúc:** Dùng **A** chỉ khi RAM bị bó cứng `< 200 MiB`, cần độ trễ `< 100 ms` và mật độ biển rất cao; dùng **B (`frame`, `p = số lõi vật lý`)** cho hệ thống gần thời gian thực cần cân bằng FPS và độ trễ; dùng **B (`frame-chunk`, `c = 4`, `p = số lõi vật lý`)** cho xử lý video offline cần thông lượng cao nhất.
 
 ---
 
