@@ -22,14 +22,18 @@ Theo phân công đề tài:
 
 ```text
 .
-├── BAO_CAO_TV3.docx            # Báo cáo phần TV3 (đầy đủ bảng biểu và hình minh họa)
-├── SLIDE_TV3.pptx              # 6 slide 16:9 dùng ghép vào bài thuyết trình chung (có speaker notes)
-├── benchmark_summary_tv3.csv   # Số liệu tổng hợp từ benchmark_results.txt (1.006 frame)
-├── e4_python_results.csv       # Số liệu thí nghiệm E4 đo trên mbv3s.onnx
-├── ket_qua_so_sanh_19548.txt   # Log đối chứng C++ (Tuần tự, Kiến trúc A, Kiến trúc B) trên 19548-303403937.mp4
-├── test_tsd_tsc_local.py       # Script Python chạy tuần tự TSD -> TSC bằng ONNX Runtime
-├── tsc_classes_vntsdb46.yaml   # Tiền xử lý ImageNet + 46 lớp trích xuất từ notebook huấn luyện
-├── run_e4.ps1                  # Script PowerShell chạy đối chứng E4 trên bản C++/OpenMP
+├── README.md                       # Tài liệu tổng hợp phần việc & kết quả TV3
+├── docs/
+│   ├── BAO_CAO_TV3.docx            # Báo cáo phần TV3 (đầy đủ bảng biểu và hình minh họa)
+│   └── SLIDE_TV3.pptx              # 6 slide 16:9 dùng ghép vào bài thuyết trình chung
+├── data/
+│   ├── benchmark_summary_tv3.csv   # Số liệu tổng hợp từ benchmark_results.txt (1.006 frame)
+│   ├── e4_python_results.csv       # Số liệu thí nghiệm E4 đo trên mbv3s.onnx
+│   └── ket_qua_so_sanh_19548.txt   # Log đối chứng C++ (Tuần tự, Kiến trúc A, Kiến trúc B) trên 19548-303403937.mp4
+├── scripts/
+│   ├── run_e4.ps1                  # Script PowerShell chạy đối chứng E4 trên bản C++/OpenMP
+│   ├── test_tsd_tsc_local.py       # Script Python chạy tuần tự TSD -> TSC bằng ONNX Runtime
+│   └── tsc_classes_vntsdb46.yaml   # Tiền xử lý ImageNet + 46 lớp trích xuất từ notebook huấn luyện
 └── figures/
     ├── tv3_serial_breakdown.png
     ├── tv3_fps_vs_workers.png
