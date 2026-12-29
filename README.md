@@ -26,8 +26,7 @@ Theo phân công đề tài:
 ├── SLIDE_TV3.pptx              # 6 slide 16:9 dùng ghép vào bài thuyết trình chung (có speaker notes)
 ├── benchmark_summary_tv3.csv   # Số liệu tổng hợp từ benchmark_results.txt (1.006 frame)
 ├── e4_python_results.csv       # Số liệu thí nghiệm E4 đo trên mbv3s.onnx
-├── ket_qua_test_19548.md       # Kết quả chạy thử nghiệm thực tế trên 19548-303403937.mp4
-├── ket_qua_so_sanh_19548.txt   # Log đối chứng C++ 5 chế độ trên video 19548-303403937.mp4
+├── ket_qua_so_sanh_19548.txt   # Log đối chứng C++ (Tuần tự, Kiến trúc A, Kiến trúc B) trên 19548-303403937.mp4
 ├── test_tsd_tsc_local.py       # Script Python chạy tuần tự TSD -> TSC bằng ONNX Runtime
 ├── tsc_classes_vntsdb46.yaml   # Tiền xử lý ImageNet + 46 lớp trích xuất từ notebook huấn luyện
 ├── run_e4.ps1                  # Script PowerShell chạy đối chứng E4 trên bản C++/OpenMP
@@ -173,13 +172,12 @@ Khi đọc `training-classify-mobilenetv3-small.ipynb`, có hai điểm khác so
 
 | Chế độ | Lõi / `p` | Time (s) | FPS | Med (ms) | p95 (ms) | Speedup | RAM (MiB) |
 | --- | :---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `serial` | 1 / 1 | 175,751 | 5,724 | 169,9 | 194,5 | 1,000× | 167,5 |
-| `intra-frame` (`guided`) | 4 / 4 | 177,281 | 5,675 | 169,0 | 205,8 | 0,991× | 199,9 |
-| **`frame`** | **4 / 4** | **79,416** | **12,667** | 246,2 | 292,5 | **2,213×** | 427,0 |
-| `frame-chunk` (`c=4`) | 4 / 4 | 88,092 | 11,420 | 1.024,8 | 1.158,4 | 1,995× | 497,8 |
-| `pipeline` (`q=4`) | 4 / 4 | 148,527 | 6,773 | 904,9 | 957,5 | 1,183× | 206,4 |
+| `serial` (Tuần tự Baseline) | 1 / 1 | 175,751 | 5,724 | 169,9 | 194,5 | 1,000× | 167,5 |
+| `intra-frame` (Kiến trúc A, `guided`) | 4 / 4 | 177,281 | 5,675 | 169,0 | 205,8 | 0,991× | 199,9 |
+| **`frame` (Kiến trúc B)** | **4 / 4** | **79,416** | **12,667** | 246,2 | 292,5 | **2,213×** | 427,0 |
+| `frame-chunk` (Kiến trúc B, `c=4`) | 4 / 4 | 88,092 | 11,420 | 1.024,8 | 1.158,4 | 1,995× | 497,8 |
 
 **Phân tích kết quả:**
 - **C++ `serial` (`5,724 FPS`) nhanh hơn Python (`0,13 FPS`) ~`44×`:** Do loại bỏ overhead của vòng lặp Python và tối ưu cấp phát bộ nhớ khi `letterbox`/suy luận trên ảnh Full HD.
-- **`frame` (4c/4t) đạt hiệu năng cao nhất (`12,667 FPS`, Speedup `2,213×`):** Cả 4 luồng cùng chạy song song bước YOLO inference nặng nhất, vượt trội hoàn toàn so với `intra-frame` (`0,991×`, chỉ song song hóa bước TSC chiếm `0,49 s`) và `pipeline` (`1,183×`, bị nghẽn do chỉ có 1 worker chạy YOLO).
-- **`frame-chunk` (`c=4`) chậm hơn `frame` một chút (`11,420 FPS` vs `12,667 FPS`) và tăng độ trễ p95 lên `1.158,4 ms`:** Vì video Full HD tốn nhiều thời gian giải mã/ghi đĩa (`read ≈ 24,0 s`, `write ≈ 22,9 s`) nên việc gom lô 16 frame làm tăng độ trễ chờ đợi và áp lực băng thông RAM (`497,8 MiB`).
+- **Kiến trúc B `frame` (4c/4t) đạt hiệu năng cao nhất (`12,667 FPS`, Speedup `2,213×`):** Cả 4 luồng cùng chạy song song bước YOLO inference nặng nhất, vượt trội hoàn toàn so với Kiến trúc A `intra-frame` (`0,991×`, chỉ song song hóa bước TSC chiếm `0,49 s`).
+- **Kiến trúc B `frame-chunk` (`c=4`) chậm hơn `frame` một chút (`11,420 FPS` vs `12,667 FPS`) và tăng độ trễ p95 lên `1.158,4 ms`:** Vì video Full HD tốn nhiều thời gian giải mã/ghi đĩa (`read ≈ 24,0 s`, `write ≈ 22,9 s`) nên việc gom lô 16 frame làm tăng độ trễ chờ đợi và áp lực băng thông RAM (`497,8 MiB`).
